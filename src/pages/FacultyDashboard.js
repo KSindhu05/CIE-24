@@ -54,7 +54,7 @@ const DebouncedInput = ({ value, onChange, max, style, className, disabled, onFo
         const tr = td.closest('tr');
         if (!tr) return;
         const cellIndex = Array.from(tr.children).indexOf(td);
-        
+
         const nextTr = direction === 1 ? tr.nextElementSibling : tr.previousElementSibling;
         if (nextTr) {
             const nextTd = nextTr.children[cellIndex];
@@ -74,7 +74,7 @@ const DebouncedInput = ({ value, onChange, max, style, className, disabled, onFo
             setLocalValue(val);
             return;
         }
-        
+
         if (val === '') {
             setLocalValue('');
             return;
@@ -85,7 +85,7 @@ const DebouncedInput = ({ value, onChange, max, style, className, disabled, onFo
 
         if (num < 0) num = 0;
         if (max && num > max) num = max;
-        
+
         setLocalValue(num.toString());
     };
 
@@ -119,8 +119,14 @@ const FacultyStudentRow = React.memo(({ student, index, marks, selectedCieType, 
         if (selectedCieType !== cieKey && selectedCieType !== 'all') return null;
         const attField = cieKey + 'Att';
         const isAttEmpty = sMarks[attField] === '' || sMarks[attField] === undefined || sMarks[attField] === null;
-        const isDisabled = cieLockStatus[cieKey] && !isAttEmpty;
-        
+
+        // Define role-based restriction for attendance cells consistently with marks
+        const isRoleRestricted = (cieKey === 'cie1' || cieKey === 'cie3') ? subjectRole?.toUpperCase() === 'LAB' :
+            (cieKey === 'cie2' || cieKey === 'cie4') ? subjectRole?.toUpperCase() === 'THEORY' :
+                false;
+
+        const isDisabled = (cieLockStatus[cieKey] && !isAttEmpty) || isRoleRestricted;
+
         return (
             <td style={{ background: '#f0fdf4' }}>
                 <DebouncedInput
@@ -129,8 +135,8 @@ const FacultyStudentRow = React.memo(({ student, index, marks, selectedCieType, 
                     onChange={(newVal) => handleMarkChange(student.id, attField, newVal)}
                     max={100}
                     disabled={isDisabled}
-                    style={{ 
-                        background: isDisabled ? '#e5e7eb' : '#f0fdf4', 
+                    style={{
+                        background: isDisabled ? '#e5e7eb' : '#f0fdf4',
                         border: '1px solid #86efac',
                         cursor: isDisabled ? 'not-allowed' : 'auto'
                     }}
@@ -199,8 +205,8 @@ const FacultyStudentRow = React.memo(({ student, index, marks, selectedCieType, 
                     onChange={(newVal) => handleMarkChange(student.id, 'cie5', newVal)}
                     onFocus={() => { if (selectedCieType !== 'all') setSelectedCieType('cie5') }}
                     max={50}
-                    disabled={(cieLockStatus.cie5 && (valCIE5 !== '' && valCIE5 !== null)) || subjectRole?.toUpperCase() === 'LAB'}
-                    style={(cieLockStatus.cie5 && (valCIE5 !== '' && valCIE5 !== null)) || subjectRole?.toUpperCase() === 'LAB' ? { background: '#e5e7eb', cursor: 'not-allowed' } : {}}
+                    disabled={(cieLockStatus.cie5 && (valCIE5 !== '' && valCIE5 !== null))}
+                    style={(cieLockStatus.cie5 && (valCIE5 !== '' && valCIE5 !== null)) ? { background: '#e5e7eb', cursor: 'not-allowed' } : {}}
                 />
             </td>
             {renderAttendanceCell('cie5')}
@@ -258,10 +264,18 @@ const FacultyStudentRow = React.memo(({ student, index, marks, selectedCieType, 
                     }
 
                     return (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <div style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '2px',
+                            maxHeight: '42px',
+                            overflowY: 'auto',
+                            paddingRight: '4px',
+                            scrollbarWidth: 'thin'
+                        }}>
                             {results.map((r, i) => (
-                                <div key={i} style={{ 
-                                    fontSize: '0.65rem', 
+                                <div key={i} style={{
+                                    fontSize: '0.65rem',
                                     fontWeight: r.key === selectedCieType ? 800 : 500,
                                     color: r.color,
                                     lineHeight: '1.2',
@@ -466,10 +480,10 @@ const FacultyDashboard = () => {
             if (response.ok) {
                 // Update local state immediately for responsiveness
                 setStudents(prev => prev.map(s => s.id === studentId ? { ...s, mentor: user.fullName || user.username || 'Faculty' } : s));
-                
+
                 // Update menteeIds for the "Mentorship" tab filtering
                 setMenteeIds(prev => [...new Set([...prev, studentId])]);
-                
+
                 showToast('Mentee added successfully');
                 setShowMenteeModal(false);
             } else {
@@ -514,9 +528,9 @@ const FacultyDashboard = () => {
             if (response.ok) {
                 // Update local state
                 setStudents(prev => prev.map(s => s.id === studentId ? { ...s, mentor: null } : s));
-                
+
                 setMenteeIds(prev => prev.filter(id => id !== studentId));
-                
+
                 showToast('Mentee removed', 'info');
             } else {
                 showToast('Failed to remove mentee from backend', 'info');
@@ -593,7 +607,7 @@ const FacultyDashboard = () => {
             const backedIds = students
                 .filter(s => s.mentor && (s.mentor === user.fullName || s.mentor === user.username))
                 .map(s => s.id);
-            
+
             // Replace menteeIds with backend-derived list (source of truth is DB)
             setMenteeIds(prev => {
                 const combined = [...new Set([...prev, ...backedIds])];
@@ -1148,11 +1162,11 @@ const FacultyDashboard = () => {
             path: '/dashboard/faculty',
             icon: <Bell size={20} />,
             isActive: activeSection === 'Notifications',
-            onClick: async () => { 
-                setActiveSection('Notifications'); 
-                setSelectedSubject(null); 
+            onClick: async () => {
+                setActiveSection('Notifications');
+                setSelectedSubject(null);
                 setUnreadCount(0);
-                setNotifications(prev => prev.map(n => ({...n, isRead: true})));
+                setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
                 try {
                     await authenticatedFetch(`${API_BASE_URL}/notifications/read-all`, { method: 'POST' });
                 } catch (e) {
@@ -1235,12 +1249,18 @@ const FacultyDashboard = () => {
                 console.log('CIE Statuses:', cieStatuses);
 
                 // Apply CIE role locking based on subject name
-                const subjectName = (subject.name || '').toLowerCase();
+                // Refined Role Detection Logic: Dash-suffixes (-T/-L) or Name-suffixes restrict role.
+                // Else (like 25EE22T or no suffix) defaults to ALL.
+                const subName = (subject.name || '').toLowerCase();
+                const subCode = (subject.code || '').toLowerCase();
                 let role = 'ALL';
-                if (subjectName.includes('(lab)') || subjectName.endsWith('-l')) {
-                    role = 'LAB';
-                } else if (subjectName.includes('(theory)') || subjectName.endsWith('-t')) {
+
+                if (subName.includes('(theory)') || subCode.endsWith('-t')) {
                     role = 'THEORY';
+                } else if (subName.includes('(lab)') || subCode.endsWith('-l')) {
+                    role = 'LAB';
+                } else {
+                    role = 'ALL';
                 }
 
                 setCieLockStatus({
@@ -1248,16 +1268,25 @@ const FacultyDashboard = () => {
                     cie2: role === 'THEORY' || cieStatuses.cie2.has('APPROVED'),
                     cie3: role === 'LAB' || cieStatuses.cie3.has('APPROVED'),
                     cie4: role === 'THEORY' || cieStatuses.cie4.has('APPROVED'),
-                    cie5: role === 'LAB' || cieStatuses.cie5.has('APPROVED'),
+                    cie5: cieStatuses.cie5.has('APPROVED'), // Activity is allowed for both roles
                 });
+
                 // Compute overall lock status from individual CIE statuses
                 const anyCieLocked = Object.values({
                     cie1: role === 'LAB' || cieStatuses.cie1.has('APPROVED'),
                     cie2: role === 'THEORY' || cieStatuses.cie2.has('APPROVED'),
                     cie3: role === 'LAB' || cieStatuses.cie3.has('APPROVED'),
                     cie4: role === 'THEORY' || cieStatuses.cie4.has('APPROVED'),
-                    cie5: role === 'LAB' || cieStatuses.cie5.has('APPROVED'),
+                    cie5: cieStatuses.cie5.has('APPROVED'), // Activity is allowed for both roles
                 }).some(v => v);
+                // Set default selected CIE type based on role
+                // Lab subjects should default to Skill Test 1 (cie2)
+                if (role === 'LAB') {
+                    setSelectedCieType('cie2');
+                } else {
+                    setSelectedCieType('cie1');
+                }
+
                 setIsLocked(anyCieLocked);
 
                 setMarks(newMarks);
@@ -1466,7 +1495,7 @@ const FacultyDashboard = () => {
             showToast('Please provide a reason for your unlock request', 'error');
             return;
         }
-        
+
         setSaving(true);
         try {
             const cieTypesStr = unlockSelectedCies.join(',');
@@ -1833,16 +1862,16 @@ const FacultyDashboard = () => {
             return;
         }
 
-        const isLabSub = selectedSubject.subjectRole?.toUpperCase() === 'LAB' || 
-                       (selectedSubject.name?.toLowerCase().includes('lab'));
+        const isLabSub = selectedSubject.subjectRole?.toUpperCase() === 'LAB' ||
+            (selectedSubject.name?.toLowerCase().includes('lab'));
         const isTheorySub = !isLabSub;
-        
+
         const cieKey = csvCieType.toLowerCase();
-        
+
         // Final sanity checks
         const isTheoryCie = ['cie1', 'cie3', 'cie5'].includes(cieKey);
         const isLabCie = ['cie2', 'cie4'].includes(cieKey);
-        
+
         if (isTheorySub && isLabCie) {
             showToast(`Theory subjects cannot upload to ${csvCieType.replace('CIE', 'Skill Test ')}`, 'error');
             return;
@@ -1863,10 +1892,10 @@ const FacultyDashboard = () => {
                 if (!updated[r.studentId]) {
                     updated[r.studentId] = { cie1: '', cie2: '', cie3: '', cie4: '', cie5: '', cie1Att: '', cie2Att: '', cie3Att: '', cie4Att: '', cie5Att: '' };
                 }
-                
+
                 const currentMark = updated[r.studentId][cieKey];
                 const currentAtt = updated[r.studentId][cieKey + 'Att'];
-                
+
                 // If locked, only allow if current is empty
                 if (isLocked) {
                     if (r.marks !== null) {
@@ -1896,7 +1925,7 @@ const FacultyDashboard = () => {
             return updated;
         });
 
-        const msg = isLocked 
+        const msg = isLocked
             ? `Successfully loaded ${updatedCount} missing marks for ${csvCieType}. (Skipped ${skippedCount} existing marks in locked CIE). Click "Save Draft" to save!`
             : `Successfully loaded ${updatedCount} marks for ${csvCieType}. Click "Save Draft" to persist changes.`;
 
@@ -1931,15 +1960,15 @@ const FacultyDashboard = () => {
                                 {['CIE1', 'CIE2', 'CIE3', 'CIE4', 'CIE5'].map(cie => {
                                     const cieKeyStr = cie.toLowerCase();
                                     const isLocked = cieLockStatus[cieKeyStr];
-                                    const isLabSub = selectedSubject.subjectRole?.toUpperCase() === 'LAB' || 
-                                                   (selectedSubject.name?.toLowerCase().includes('lab'));
+                                    const isLabSub = selectedSubject.subjectRole?.toUpperCase() === 'LAB' ||
+                                        (selectedSubject.name?.toLowerCase().includes('lab'));
                                     const isTheorySub = !isLabSub;
-                                    
+
                                     const isTheoryCie = ['cie1', 'cie3', 'cie5'].includes(cieKeyStr);
                                     const isLabCie = ['cie2', 'cie4'].includes(cieKeyStr);
-                                    
+
                                     const isBlockRole = (isTheorySub && isLabCie) || (isLabSub && isTheoryCie);
-                                    
+
                                     if (isBlockRole) return null; // Hide mismatched CIE types
 
                                     return (
@@ -2429,15 +2458,15 @@ const FacultyDashboard = () => {
                 // Proceeding with helper usage.
                 // IMPROVED LOGIC: Filter by Grade OR Status
                 const { grade } = getStudentPerformance(s.id);
-                
+
                 // Determine status label same way as table
                 let statusLabel = 'Good Standing';
                 if (grade === 'F') statusLabel = 'Low Grade';
                 else if (grade === 'D') statusLabel = 'Average';
 
-                const matchesFilter = selectedGradeFilter === 'All' || 
-                                     grade === selectedGradeFilter || 
-                                     statusLabel === selectedGradeFilter;
+                const matchesFilter = selectedGradeFilter === 'All' ||
+                    grade === selectedGradeFilter ||
+                    statusLabel === selectedGradeFilter;
 
                 // Filter by Section
                 const sectionMatch = selectedSection === 'All' || s.section === selectedSection;
@@ -2474,7 +2503,7 @@ const FacultyDashboard = () => {
                                 <span>{selectedGradeFilter === 'All' ? 'Filter' : selectedGradeFilter}</span>
                             </button>
 
-                             {/* Section Filter Dropdown */}
+                            {/* Section Filter Dropdown */}
                             {facultySections.length > 1 && (
                                 <select
                                     className={styles.filterSelect}
@@ -2924,7 +2953,7 @@ const FacultyDashboard = () => {
                             </div>
                         )}
                         {/* CIE Lock Status Badges */}
-                        {isLocked && (
+                        {selectedSubject && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                                 {['cie1', 'cie2', 'cie3', 'cie4', 'cie5'].map(key => (
                                     <span key={key} style={{
@@ -2949,168 +2978,181 @@ const FacultyDashboard = () => {
                         )}
                     </div>
 
-                <div className={styles.headerActions}>
-                    <div className={styles.actionButtons}>
-                        {(() => {
-                            const isLabSub = selectedSubject.subjectRole?.toUpperCase() === 'LAB' || 
-                                           (selectedSubject.name?.toLowerCase().includes('lab'));
-                            const isTheorySub = !isLabSub;
-                            
-                            return (
-                                <>
-                                    <button className={`${styles.saveBtn} ${saving ? styles.saving : ''}`} onClick={handleSave} disabled={saving}>
-                                        <Save size={16} />
-                                        {saving ? 'Saving...' : 'Save Draft'}
-                                    </button>
+                    <div className={styles.headerActions}>
+                        <div className={styles.actionButtons}>
+                            {(() => {
+                                // Detect Role consistently: -T/-L or (Theory)/(Lab) restricts.
+                                const subName = (selectedSubject.name || '').toLowerCase();
+                                const subCode = (selectedSubject.code || '').toLowerCase();
+                                let role = 'ALL';
+                                if (subName.includes('(theory)') || subCode.endsWith('-t')) {
+                                    role = 'THEORY';
+                                } else if (subName.includes('(lab)') || subCode.endsWith('-l')) {
+                                    role = 'LAB';
+                                } else {
+                                    role = 'ALL';
+                                }
 
-                                    <button className={styles.saveBtn} onClick={handleSubmitForApproval} disabled={saving} style={{ backgroundColor: '#059669' }}>
-                                        <CheckCircle size={16} /> Submit to HOD
-                                    </button>
-
-                                    {isLocked && (
-                                        <button
-                                            className={styles.saveBtn}
-                                            onClick={handleEditRequest}
-                                            style={{ backgroundColor: '#f59e0b', color: 'white' }}
-                                            title="Request HOD to unlock approved marks for editing"
-                                        >
-                                            <Lock size={16} /> Request Unlock
+                                return (
+                                    <>
+                                        <button className={`${styles.saveBtn} ${saving ? styles.saving : ''}`} onClick={handleSave} disabled={saving}>
+                                            <Save size={16} />
+                                            {saving ? 'Saving...' : 'Save Draft'}
                                         </button>
-                                    )}
 
-                                    <button className={`${styles.saveBtn}`} onClick={downloadCSV} style={{ backgroundColor: '#4b5563' }}>
-                                        <Download size={16} /> Download
-                                    </button>
+                                        <button className={styles.saveBtn} onClick={handleSubmitForApproval} disabled={saving} style={{ backgroundColor: '#059669' }}>
+                                            <CheckCircle size={16} /> Submit to HOD
+                                        </button>
 
-                                    <button className={`${styles.saveBtn}`} onClick={() => setShowUploadModal(true)} style={{ backgroundColor: '#7c3aed' }}>
-                                        <Upload size={16} /> Bulk Upload
-                                    </button>
-                                </>
-                            );
-                        })()}
+                                        {selectedSubject && (
+                                            <button
+                                                className={styles.saveBtn}
+                                                onClick={handleEditRequest}
+                                                style={{ backgroundColor: '#f59e0b', color: 'white' }}
+                                                title="Request HOD to unlock approved marks for editing"
+                                            >
+                                                <Lock size={16} /> Request Unlock
+                                            </button>
+                                        )}
+
+                                        <button className={`${styles.saveBtn}`} onClick={downloadCSV} style={{ backgroundColor: '#4b5563' }}>
+                                            <Download size={16} /> Download
+                                        </button>
+
+                                        <button className={`${styles.saveBtn}`} onClick={() => setShowUploadModal(true)} style={{ backgroundColor: '#7c3aed' }}>
+                                            <Upload size={16} /> Bulk Upload
+                                        </button>
+                                    </>
+                                );
+                            })()}
+                        </div>
                     </div>
                 </div>
-            </div>
-            {(() => {
-                const isLabSub = selectedSubject.subjectRole?.toUpperCase() === 'LAB' || 
-                               (selectedSubject.name?.toLowerCase().includes('lab'));
-                const isTheorySub = !isLabSub;
+                {(() => {
+                    // Detect Role consistently: -T/-L or (Theory)/(Lab) restricts.
+                    const subName = (selectedSubject.name || '').toLowerCase();
+                    const subCode = (selectedSubject.code || '').toLowerCase();
+                    let role = 'ALL';
+                    if (subName.includes('(theory)') || subCode.endsWith('-t')) {
+                        role = 'THEORY';
+                    } else if (subName.includes('(lab)') || subCode.endsWith('-l')) {
+                        role = 'LAB';
+                    } else {
+                        role = 'ALL';
+                    }
 
-                return (
-                    <>
-
-                        <div className={styles.card}>
+                    return (
+                        <>
                             <div className={styles.tableContainer}>
                                 <div className={styles.tableWrapper}>
-                                    <table className={styles.table}>
-                                        <thead>
-                                            <tr>
-                                                <th>Sl No</th>
-                                                <th>Reg No</th>
-                                                <th>Student Name</th>
-                                                <th style={['cie1', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>CIE-1 (Theory) (50)</th>
-                                                {['cie1', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
-                                                <th style={['cie2', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>Skill Test 1 (Lab) (50)</th>
-                                                {['cie2', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
-                                                <th style={['cie3', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>CIE-2 (Theory) (50)</th>
-                                                {['cie3', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
-                                                <th style={['cie4', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>Skill Test 2 (Lab) (50)</th>
-                                                {['cie4', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
-                                                <th style={['cie5', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>Activity (50)</th>
-                                                {['cie5', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
-                                                <th>Total (250)</th>
-                                                <th style={{ background: '#fefce8', color: '#854d0e' }}>Average (%)</th>
-                                                <th style={{ background: '#fefce8', color: '#a16207', width: '250px', minWidth: '250px' }}>Remarks</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {(() => {
-                                                const filteredStudents = students.filter(s => {
-                                                    if (!selectedSubject) return false;
-                                                    const subjectMatch = s.department === selectedSubject.department && String(s.semester) === String(selectedSubject.semester);
-                                                    const sectionMatch = selectedSection === 'All' || s.section === selectedSection;
-                                                    const facultySectionMatch = facultySections.length === 0 || facultySections.includes(s.section);
-                                                    return subjectMatch && sectionMatch && facultySectionMatch;
-                                                });
-
-                                                const calculateColumnAverage = (key) => {
-                                                    if (filteredStudents.length === 0) return 0;
-                                                    let sum = 0;
-                                                    let count = 0;
-                                                    filteredStudents.forEach(s => {
-                                                        const sMarks = marks[s.id] || {};
-                                                        let val = sMarks[key];
-                                                        if (val === 'Ab' || val === 'A' || val === 'AB' || val === -2.0) val = 0;
-                                                        if (val != null && val !== '') {
-                                                            sum += parseFloat(val);
-                                                            count++;
-                                                        }
+                                        <table className={styles.table}>
+                                            <thead>
+                                                <tr>
+                                                    <th>Sl No</th>
+                                                    <th>Reg No</th>
+                                                    <th>Student Name</th>
+                                                    <th style={['cie1', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>CIE-1 (Theory) (50)</th>
+                                                    {['cie1', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
+                                                    <th style={['cie2', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>Skill Test 1 (Lab) (50)</th>
+                                                    {['cie2', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
+                                                    <th style={['cie3', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>CIE-2 (Theory) (50)</th>
+                                                    {['cie3', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
+                                                    <th style={['cie4', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>Skill Test 2 (Lab) (50)</th>
+                                                    {['cie4', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
+                                                    <th style={['cie5', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>Activity (50)</th>
+                                                    {['cie5', 'all'].includes(selectedCieType) && <th style={{ background: '#f0fdf4', color: '#15803d' }}>Att (%)</th>}
+                                                    <th>Total (250)</th>
+                                                    <th style={{ background: '#fefce8', color: '#854d0e' }}>Average (%)</th>
+                                                    <th style={{ background: '#fefce8', color: '#a16207', width: '250px', minWidth: '250px' }}>Remarks</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {(() => {
+                                                    const filteredStudents = students.filter(s => {
+                                                        if (!selectedSubject) return false;
+                                                        const subjectMatch = s.department === selectedSubject.department && String(s.semester) === String(selectedSubject.semester);
+                                                        const sectionMatch = selectedSection === 'All' || s.section === selectedSection;
+                                                        const facultySectionMatch = facultySections.length === 0 || facultySections.includes(s.section);
+                                                        return subjectMatch && sectionMatch && facultySectionMatch;
                                                     });
-                                                    return count > 0 ? (sum / count).toFixed(1) : "0.0";
-                                                };
 
-                                                const calculateTotalAverage = () => {
-                                                    if (filteredStudents.length === 0) return 0;
-                                                    let sum = 0;
-                                                    let count = 0;
-                                                    filteredStudents.forEach(s => {
-                                                        const total = calculateAverage(s);
-                                                        if (total !== "-") {
-                                                            sum += total;
-                                                            count++;
-                                                        }
-                                                    });
-                                                    return count > 0 ? (sum / count).toFixed(1) : "0.0";
-                                                };
+                                                    const calculateColumnAverage = (key) => {
+                                                        if (filteredStudents.length === 0) return 0;
+                                                        let sum = 0;
+                                                        let count = 0;
+                                                        filteredStudents.forEach(s => {
+                                                            const sMarks = marks[s.id] || {};
+                                                            let val = sMarks[key];
+                                                            if (val === 'Ab' || val === 'A' || val === 'AB' || val === -2.0) val = 0;
+                                                            if (val != null && val !== '') {
+                                                                sum += parseFloat(val);
+                                                                count++;
+                                                            }
+                                                        });
+                                                        return count > 0 ? (sum / count).toFixed(1) : "0.0";
+                                                    };
 
-                                                return (
-                                                    <>
-                                                        {filteredStudents.map((student, index) => (
-                                                            <FacultyStudentRow
-                                                                key={student.id}
-                                                                student={student}
-                                                                index={index}
-                                                                marks={marks[student.id] || {}}
-                                                                selectedCieType={selectedCieType}
-                                                                setSelectedCieType={setSelectedCieType}
-                                                                styles={styles}
-                                                                handleMarkChange={handleMarkChange}
-                                                                cieLockStatus={cieLockStatus}
-                                                                calculateAverage={calculateAverage}
-                                                                subjectRole={isTheorySub ? 'THEORY' : 'LAB'}
-                                                            />
-                                                        ))}
-                                                        {filteredStudents.length > 0 && (
-                                                            <tr style={{ background: '#f8fafc', fontWeight: 'bold', borderTop: '2px solid #e2e8f0' }}>
-                                                                <td colSpan="3" style={{ textAlign: 'right', paddingRight: '20px' }}>Class Average:</td>
-                                                                <td style={['cie1', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie1')}</td>
-                                                                {['cie1', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
-                                                                <td style={['cie2', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie2')}</td>
-                                                                {['cie2', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
-                                                                <td style={['cie3', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie3')}</td>
-                                                                {['cie3', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
-                                                                <td style={['cie4', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie4')}</td>
-                                                                {['cie4', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
-                                                                <td style={['cie5', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie5')}</td>
-                                                                {['cie5', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
-                                                                <td style={{ color: '#1d4ed8' }}>{calculateTotalAverage()}</td>
-                                                                <td style={{ background: '#fefce8', color: '#854d0e' }}>{(calculateTotalAverage() / 2.5).toFixed(1)}%</td>
-                                                                <td style={{ background: '#fefce8' }}>-</td>
-                                                            </tr>
-                                                        )}
-                                                    </>
-                                                );
-                                            })()}
-                                        </tbody>
-                                    </table>
+                                                    const calculateTotalAverage = () => {
+                                                        if (filteredStudents.length === 0) return 0;
+                                                        let sum = 0;
+                                                        let count = 0;
+                                                        filteredStudents.forEach(s => {
+                                                            const total = calculateAverage(s);
+                                                            if (total !== "-") {
+                                                                sum += total;
+                                                                count++;
+                                                            }
+                                                        });
+                                                        return count > 0 ? (sum / count).toFixed(1) : "0.0";
+                                                    };
+
+                                                    return (
+                                                        <>
+                                                            {filteredStudents.map((student, index) => (
+                                                                <FacultyStudentRow
+                                                                    key={student.id}
+                                                                    student={student}
+                                                                    index={index}
+                                                                    marks={marks[student.id] || {}}
+                                                                    selectedCieType={selectedCieType}
+                                                                    setSelectedCieType={setSelectedCieType}
+                                                                    styles={styles}
+                                                                    handleMarkChange={handleMarkChange}
+                                                                    cieLockStatus={cieLockStatus}
+                                                                    calculateAverage={calculateAverage}
+                                                                    subjectRole={role}
+                                                                />
+                                                            ))}
+                                                            {filteredStudents.length > 0 && (
+                                                                <tr style={{ background: '#f8fafc', fontWeight: 'bold', borderTop: '2px solid #e2e8f0' }}>
+                                                                    <td colSpan="3" style={{ textAlign: 'right', paddingRight: '20px' }}>Class Average:</td>
+                                                                    <td style={['cie1', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie1')}</td>
+                                                                    {['cie1', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
+                                                                    <td style={['cie2', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie2')}</td>
+                                                                    {['cie2', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
+                                                                    <td style={['cie3', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie3')}</td>
+                                                                    {['cie3', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
+                                                                    <td style={['cie4', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie4')}</td>
+                                                                    {['cie4', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
+                                                                    <td style={['cie5', 'all'].includes(selectedCieType) ? { background: '#eff6ff', color: '#1d4ed8' } : {}}>{calculateColumnAverage('cie5')}</td>
+                                                                    {['cie5', 'all'].includes(selectedCieType) && <td style={{ background: '#f0fdf4' }}>-</td>}
+                                                                    <td style={{ color: '#1d4ed8' }}>{calculateTotalAverage()}</td>
+                                                                    <td style={{ background: '#fefce8', color: '#854d0e' }}>{(calculateTotalAverage() / 2.5).toFixed(1)}%</td>
+                                                                    <td style={{ background: '#fefce8' }}>-</td>
+                                                                </tr>
+                                                            )}
+                                                        </>
+                                                    );
+                                                })()}
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
-                    </>
-                );
-            })()}
-            </div>
-        );
+                            </>
+                        );
+                    })()}
+                </div>
+            );
     };
 
 
@@ -3157,7 +3199,7 @@ const FacultyDashboard = () => {
             return { ...student, avgScore, performanceStatus: getPerformanceStatus(avgScore) };
         });
 
-        const filteredMentees = menteesWithStatus.filter(m => 
+        const filteredMentees = menteesWithStatus.filter(m =>
             selectedMenteeFilter === 'All' || m.performanceStatus === selectedMenteeFilter
         ).sort((a, b) => a.name.localeCompare(b.name));
 
@@ -3167,14 +3209,14 @@ const FacultyDashboard = () => {
                     <div>
                         <h2 className={styles.sectionTitle}>Mentorship / Proctoring</h2>
                         <p style={{ color: '#64748b', margin: '0.5rem 0 0 0', fontSize: '0.9rem' }}>
-                            {selectedMenteeFilter === 'All' 
+                            {selectedMenteeFilter === 'All'
                                 ? `Managing ${menteesWithStatus.length} students under mentorship.`
                                 : `Showing ${filteredMentees.length} students with ${selectedMenteeFilter} status.`}
                         </p>
                     </div>
                     <div className={styles.headerActions}>
                         <div style={{ position: 'relative' }}>
-                            <button 
+                            <button
                                 className={`${styles.filterBtn} ${showMenteeFilterMenu ? styles.active : ''}`}
                                 onClick={() => setShowMenteeFilterMenu(!showMenteeFilterMenu)}
                             >
@@ -3186,8 +3228,8 @@ const FacultyDashboard = () => {
                                 <div className={styles.filterMenu}>
                                     <div className={styles.filterHeader}>FILTER BY STATUS</div>
                                     {['All', 'Good Standing', 'Average', 'Low Grade'].map(status => (
-                                        <div 
-                                            key={status} 
+                                        <div
+                                            key={status}
                                             className={`${styles.filterOption} ${selectedMenteeFilter === status ? styles.selected : ''}`}
                                             onClick={() => {
                                                 setSelectedMenteeFilter(status);
@@ -4994,16 +5036,16 @@ const FacultyDashboard = () => {
                                         CIE5: 'Activity'
                                     }[cie];
                                     return (
-                                        <div key={cie} style={{ 
-                                            padding: '0.75rem', 
-                                            border: '1px solid #e2e8f0', 
+                                        <div key={cie} style={{
+                                            padding: '0.75rem',
+                                            border: '1px solid #e2e8f0',
                                             borderRadius: '8px',
                                             background: isLocked ? '#fff' : '#f8fafc',
                                             display: 'flex', alignItems: 'center', gap: '8px',
                                             opacity: isLocked ? 1 : 0.5
                                         }}>
-                                            <input 
-                                                type="checkbox" 
+                                            <input
+                                                type="checkbox"
                                                 id={`unlock-${cie}`}
                                                 disabled={!isLocked}
                                                 checked={unlockSelectedCies.includes(cie)}
@@ -5023,7 +5065,7 @@ const FacultyDashboard = () => {
                             </div>
                             <div className={styles.formGroup}>
                                 <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 600 }}>Reason for Unlock *</label>
-                                <textarea 
+                                <textarea
                                     value={unlockReason}
                                     onChange={(e) => setUnlockReason(e.target.value)}
                                     placeholder="Explain why you need these marks unlocked..."
